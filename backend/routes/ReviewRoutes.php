@@ -2,7 +2,7 @@
 
 /**
  * @OA\Get(
- *     path="/products/{id}/reviews", tags={"reviews"}, summary="Reviews of one product with the average rating",
+ *     path="/products/{id}/reviews", tags={"reviews"}, security={}, summary="Reviews of one product with the average rating",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=2)),
  *     @OA\Response(response=200, description="Object with summary and reviews"),
  *     @OA\Response(response=400, description="Product does not exist")
@@ -15,16 +15,19 @@ Flight::route('GET /products/@id:[0-9]+/reviews', function ($id) {
 /**
  * @OA\Get(
  *     path="/reviews", tags={"reviews"}, summary="List every review (for moderation)",
- *     @OA\Response(response=200, description="Array of reviews")
+ *     @OA\Response(response=200, description="Array of reviews"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /reviews', function () {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::reviewService()->getAll());
 });
 
 /**
  * @OA\Get(
- *     path="/reviews/{id}", tags={"reviews"}, summary="Get one review",
+ *     path="/reviews/{id}", tags={"reviews"}, security={}, summary="Get one review",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=1)),
  *     @OA\Response(response=200, description="The review"),
  *     @OA\Response(response=404, description="Review not found")
@@ -46,11 +49,14 @@ Flight::route('GET /reviews/@id:[0-9]+', function ($id) {
  *     )),
  *     @OA\Response(response=201, description="The created review"),
  *     @OA\Response(response=400, description="Missing or invalid field"),
- *     @OA\Response(response=409, description="Already reviewed")
+ *     @OA\Response(response=409, description="Already reviewed"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('POST /reviews', function () {
-    Flight::json(Flight::reviewService()->add(Flight::request()->data->getData()), 201);
+    $data = Flight::auth()->withUserId(Flight::request()->data->getData());
+    Flight::json(Flight::reviewService()->add($data), 201);
 });
 
 /**
@@ -63,10 +69,13 @@ Flight::route('POST /reviews', function () {
  *     )),
  *     @OA\Response(response=200, description="The updated review"),
  *     @OA\Response(response=400, description="Invalid rating"),
- *     @OA\Response(response=404, description="Review not found")
+ *     @OA\Response(response=404, description="Review not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('PUT /reviews/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireSelfOrAdmin(Flight::reviewService()->getById((int) $id)['user_id']);
     Flight::json(Flight::reviewService()->update((int) $id, Flight::request()->data->getData()));
 });
 
@@ -75,10 +84,13 @@ Flight::route('PUT /reviews/@id:[0-9]+', function ($id) {
  *     path="/reviews/{id}", tags={"reviews"}, summary="Delete a review",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
  *     @OA\Response(response=200, description="Deleted"),
- *     @OA\Response(response=404, description="Review not found")
+ *     @OA\Response(response=404, description="Review not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('DELETE /reviews/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireSelfOrAdmin(Flight::reviewService()->getById((int) $id)['user_id']);
     Flight::reviewService()->delete((int) $id);
     Flight::json(['message' => "Review $id deleted"]);
 });

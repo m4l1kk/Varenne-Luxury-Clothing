@@ -2,7 +2,7 @@
 
 /**
  * @OA\Get(
- *     path="/products/{id}/prices", tags={"currency"},
+ *     path="/products/{id}/prices", tags={"currency"}, security={},
  *     summary="External API: the product price converted from EUR to USD, GBP, CHF and BAM",
  *     description="Live rates come from Frankfurter (ECB). BAM uses the fixed rate 1 EUR = 1.95583 BAM. If Frankfurter is down or slower than 5 seconds, the failure is logged and 503 is returned.",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=1)),

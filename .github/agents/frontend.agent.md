@@ -18,7 +18,10 @@ You work only inside `frontend/` of the Varenne project. Follow `AGENTS.md` at t
 - Views are fetched once at startup. Never fetch a view on navigation and never cause a full page reload.
 - Links use `href="#viewName"`; never `href="#"`.
 - Use event delegation for anything inside a view.
-- Use mock data from `js/data.js` until the backend exists; do not invent API endpoints.
+- Load and save data only with `api()` from `js/api.js`, using endpoints that exist in Swagger; do not invent
+  API endpoints. Escape API text with `esc()` before putting it into `innerHTML`.
+- Admin tables and forms come from the `ENTITIES` list in `js/admin.js`; edit the entry instead of adding new CRUD code.
+- Pages for signed-in users or admins go into `GUARDS` in `js/app.js`; remember the API checks the role again.
 - Do not touch `backend/`. If a task needs backend work, say so and stop.
 
 ## Before you finish

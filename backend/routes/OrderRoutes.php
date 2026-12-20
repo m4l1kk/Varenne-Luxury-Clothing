@@ -6,10 +6,13 @@
  *     @OA\Parameter(name="status", in="query", required=false,
  *         @OA\Schema(type="string", enum={"pending", "processing", "shipped", "delivered", "cancelled"})),
  *     @OA\Response(response=200, description="Array of orders"),
- *     @OA\Response(response=400, description="Unknown status")
+ *     @OA\Response(response=400, description="Unknown status"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /orders', function () {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::orderService()->getFiltered(Flight::request()->query['status']));
 });
 
@@ -18,10 +21,13 @@ Flight::route('GET /orders', function () {
  *     path="/users/{id}/orders", tags={"orders"}, summary="Order history of one user",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=2)),
  *     @OA\Response(response=200, description="Array of orders"),
- *     @OA\Response(response=400, description="User does not exist")
+ *     @OA\Response(response=400, description="User does not exist"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /users/@id:[0-9]+/orders', function ($id) {
+    Flight::auth()->requireSelfOrAdmin($id);
     Flight::json(Flight::orderService()->getByUserId((int) $id));
 });
 
@@ -30,10 +36,13 @@ Flight::route('GET /users/@id:[0-9]+/orders', function ($id) {
  *     path="/orders/{id}", tags={"orders"}, summary="Get one order with its lines",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=5)),
  *     @OA\Response(response=200, description="The order with an items array"),
- *     @OA\Response(response=404, description="Order not found")
+ *     @OA\Response(response=404, description="Order not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /orders/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireSelfOrAdmin(Flight::orderService()->getById((int) $id)['user_id']);
     Flight::json(Flight::orderService()->getWithItems((int) $id));
 });
 
@@ -48,11 +57,14 @@ Flight::route('GET /orders/@id:[0-9]+', function ($id) {
  *     )),
  *     @OA\Response(response=201, description="The created order with its lines"),
  *     @OA\Response(response=400, description="Empty bag, unknown user or someone else's address"),
- *     @OA\Response(response=409, description="Not enough stock")
+ *     @OA\Response(response=409, description="Not enough stock"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('POST /orders', function () {
-    Flight::json(Flight::orderService()->add(Flight::request()->data->getData()), 201);
+    $data = Flight::auth()->withUserId(Flight::request()->data->getData());
+    Flight::json(Flight::orderService()->add($data), 201);
 });
 
 /**
@@ -65,10 +77,13 @@ Flight::route('POST /orders', function () {
  *     )),
  *     @OA\Response(response=200, description="The updated order"),
  *     @OA\Response(response=400, description="Unknown status or address"),
- *     @OA\Response(response=404, description="Order not found")
+ *     @OA\Response(response=404, description="Order not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('PUT /orders/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::orderService()->update((int) $id, Flight::request()->data->getData()));
 });
 
@@ -77,10 +92,13 @@ Flight::route('PUT /orders/@id:[0-9]+', function ($id) {
  *     path="/orders/{id}", tags={"orders"}, summary="Delete an order and its lines",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
  *     @OA\Response(response=200, description="Deleted"),
- *     @OA\Response(response=404, description="Order not found")
+ *     @OA\Response(response=404, description="Order not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('DELETE /orders/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::orderService()->delete((int) $id);
     Flight::json(['message' => "Order $id deleted"]);
 });

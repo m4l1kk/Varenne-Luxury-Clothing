@@ -2,7 +2,7 @@
 
 /**
  * @OA\Get(
- *     path="/products", tags={"products"}, summary="List products (all, by category, or by search term)",
+ *     path="/products", tags={"products"}, security={}, summary="List products (all, by category, or by search term)",
  *     @OA\Parameter(name="category_id", in="query", required=false, @OA\Schema(type="integer", example=1)),
  *     @OA\Parameter(name="search", in="query", required=false, @OA\Schema(type="string", example="silk")),
  *     @OA\Response(response=200, description="Array of products"),
@@ -16,7 +16,7 @@ Flight::route('GET /products', function () {
 
 /**
  * @OA\Get(
- *     path="/products/{id}", tags={"products"}, summary="Get one product",
+ *     path="/products/{id}", tags={"products"}, security={}, summary="Get one product",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=1)),
  *     @OA\Response(response=200, description="The product"),
  *     @OA\Response(response=404, description="Product not found")
@@ -39,10 +39,13 @@ Flight::route('GET /products/@id:[0-9]+', function ($id) {
  *         @OA\Property(property="is_active", type="boolean", example=true)
  *     )),
  *     @OA\Response(response=201, description="The created product"),
- *     @OA\Response(response=400, description="Missing or invalid field")
+ *     @OA\Response(response=400, description="Missing or invalid field"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('POST /products', function () {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::productService()->add(Flight::request()->data->getData()), 201);
 });
 
@@ -60,10 +63,13 @@ Flight::route('POST /products', function () {
  *     )),
  *     @OA\Response(response=200, description="The updated product"),
  *     @OA\Response(response=400, description="Invalid field"),
- *     @OA\Response(response=404, description="Product not found")
+ *     @OA\Response(response=404, description="Product not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('PUT /products/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::productService()->update((int) $id, Flight::request()->data->getData()));
 });
 
@@ -73,10 +79,13 @@ Flight::route('PUT /products/@id:[0-9]+', function ($id) {
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
  *     @OA\Response(response=200, description="Deleted"),
  *     @OA\Response(response=404, description="Product not found"),
- *     @OA\Response(response=409, description="The product is part of orders")
+ *     @OA\Response(response=409, description="The product is part of orders"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('DELETE /products/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::productService()->delete((int) $id);
     Flight::json(['message' => "Product $id deleted"]);
 });

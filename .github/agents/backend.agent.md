@@ -19,6 +19,7 @@ You work only inside `backend/` (and `docs/ERD.md` when the schema changes). Fol
 - One file per entity per layer (`ProductRoutes.php`, `ProductService.php`, `ProductDao.php`).
 - Table and column names must match `docs/ERD.md`. If you change the schema, update the ERD too.
 - Hash passwords with `password_hash()` and never return `password_hash` in API responses.
+- Every route starts with its permission check from `Flight::auth()` (see AGENTS.md rule 21) and documents 401/403.
 - Never commit or print secrets; `config/config.php` and `logs/` are git-ignored.
 - Do not edit `frontend/`. If the frontend must change, describe what is needed instead.
 

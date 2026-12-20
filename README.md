@@ -2,10 +2,10 @@
 
 Web Programming course project. Varenne is an online boutique for a luxury clothing brand:
 customers browse the collection, view products, manage a shopping bag, check out and track orders;
-admins manage products, categories and orders from a dashboard.
+admins manage every entity of the shop from a dashboard.
 
-> **Status:** Milestone 3 (REST API with FlightPHP, services, OpenAPI/Swagger docs and the Frankfurter currency converter).
-> Most pages still use mock data until the frontend is connected in Milestone 4.
+> **Status:** Milestone 4: JWT sign-in with two roles (customer, admin), auth middleware (401/403), request and error
+> logging, and every page connected to the REST API with AJAX.
 
 ## Tech stack
 
@@ -13,6 +13,7 @@ admins manage products, categories and orders from a dashboard.
 |---|---|
 | Frontend | HTML5, CSS3, Bootstrap 5.3, Bootstrap Icons, vanilla JavaScript (hash-routed SPA) |
 | Backend | PHP 8, FlightPHP 3 (REST routes), PDO, MySQL/MariaDB, Composer |
+| Auth | JWT (HS256) with firebase/php-jwt, passwords hashed with `password_hash()` |
 | API docs | OpenAPI 3 generated with swagger-php, shown with Swagger UI |
 | External API | Frankfurter (ECB exchange rates) for the product price in other currencies |
 | Local server | XAMPP (Apache + MySQL) |
@@ -24,8 +25,10 @@ Foundations-of-Frontend/
 ├── frontend/
 │   ├── index.html          # SPA shell: navbar, <main id="app">, footer
 │   ├── css/style.css       # Theme (black / ivory / gold)
-│   ├── js/app.js           # View loader + hash router
-│   ├── js/data.js          # Mock data until the backend exists
+│   ├── js/app.js           # View loader, hash router with role guards, page logic
+│   ├── js/api.js           # api() for every AJAX call, keeps the JWT, handles 401
+│   ├── js/admin.js         # Admin dashboard: create, edit, delete for all 10 entities
+│   ├── js/data.js          # Visual presets only (icons, tones, colour swatches)
 │   ├── views/              # One HTML template per view (home, shop, product, cart, ...)
 │   └── assets/img/         # Static assets
 ├── backend/
@@ -36,10 +39,10 @@ Foundations-of-Frontend/
 │   ├── public/v1/docs/     # Swagger UI (index.html) and swagger.php (OpenAPI JSON)
 │   ├── utils/Logger.php    # Writes logs/info.log and logs/error.log
 │   ├── tests/              # dao_test.php (DAO layer) and api_test.php (every endpoint over HTTP)
-│   ├── middleware/         # JWT and role checks (Milestone 4)
+│   ├── middleware/         # AuthMiddleware (JWT, roles, 401/403) and RequestLogger (info.log)
 │   ├── config/             # config.example.php committed, config.php ignored
 │   ├── logs/               # ignored by Git
-│   ├── composer.json       # flightphp/core, zircote/swagger-php (vendor/ is not committed)
+│   ├── composer.json       # flightphp/core, zircote/swagger-php, firebase/php-jwt (vendor/ is not committed)
 │   └── index.php           # Starts Flight, registers services, loads routes, handles errors
 ├── docs/
 │   ├── ERD.md              # Entity-relationship diagram and keys
@@ -66,8 +69,8 @@ Foundations-of-Frontend/
 | Product | `#product/{id}` | Details, sizes, colours, reviews, **external API slot** |
 | Bag | `#cart` | Cart items, summary, checkout form |
 | Sign in / Register | `#login`, `#register` | Auth forms with validation |
-| Profile | `#profile` | Details, order history, addresses, wishlist |
-| Dashboard | `#dashboard` | Admin stats, orders, products, categories |
+| Profile | `#profile` | Details, order history, addresses, wishlist (signed-in users) |
+| Dashboard | `#dashboard` | Admin stats and a tab with create, edit and delete for each of the 10 entities (admin only) |
 | About / Contact | `#about`, `#contact` | Brand story, client care form |
 
 **External API feature:** on the product page, the box marked `data-external-api="currency-converter"` lets the
@@ -90,7 +93,7 @@ double-clicking `index.html` (`file://` blocks the requests).
 1. Start MySQL in XAMPP and import `backend/database/varenne.sql` in phpMyAdmin (Import tab).
    This creates the `varenne` database with sample data.
 2. Copy `backend/config/config.example.php` to `backend/config/config.php` and fill in your database
-   user and password. `config.php` is git-ignored.
+   user and password and a random `JWT_SECRET` of at least 32 characters. `config.php` is git-ignored.
 3. Install the PHP packages: in `backend/`, run `composer install` (creates `backend/vendor/`).
 4. Check the DAO layer: `php backend/tests/dao_test.php` should print `0 failed`.
 5. Check the API (Apache and MySQL running): `php backend/tests/api_test.php` should print `0 failed`.
@@ -111,7 +114,36 @@ Open `http://localhost/<path-to-repo>/backend/public/v1/docs/`. Every endpoint c
 | Customer | `amina@example.com` | `Customer123!` |
 
 The other sample customers (`luca@`, `sara@`, `emir@example.com`) use the same customer password.
-Login itself is added in Milestone 4.
+
+## Authentication and roles (Milestone 4)
+
+- **Sign in / sign up:** `#login` sends `POST /auth/login`, `#register` sends `POST /auth/register` (new accounts are
+  always customers). The API answers with a JWT that is valid for 24 hours; `js/api.js` keeps it (localStorage with
+  "Remember me", otherwise sessionStorage) and sends it as `Authorization: Bearer <token>`.
+- **Middleware:** `backend/middleware/AuthMiddleware.php` reads the token before every request. Each route then
+  says who may call it. No or invalid token: **401**. Valid token but wrong role or someone else's data: **403**.
+
+| Who | Can do |
+|---|---|
+| Guest | Browse categories, products, variants, reviews and converted prices; sign in or sign up |
+| Customer | Everything a guest can, plus their own bag, checkout, orders, addresses, wishlist, reviews and profile |
+| Admin | Everything, plus creating, reading, editing and deleting every entity from the dashboard |
+
+The frontend hides the Dashboard link and guards `#profile` and `#dashboard`, but the real protection is the API:
+a customer who calls an admin endpoint directly still gets 403.
+
+## Logging
+
+`backend/logs/` (git-ignored) has two files written by `backend/utils/Logger.php`:
+
+- `info.log`: one line per request from `RequestLogger`, for example
+  `[2026-12-20 02:06:07] INFO GET /users 403 user=2 role=customer 1ms ip=::1`, plus successful sign-ins, new sign-ups
+  and calls to the external API.
+- `error.log`: unexpected server and database errors (the client only gets a generic message), rejected requests
+  (401/403), failed sign-ins and external API failures.
+
+Request bodies, passwords and tokens are never logged. `backend/.htaccess` blocks `logs/`, `config/` and `database/`
+in the browser (403).
 
 ## Database
 
@@ -125,7 +157,7 @@ the SQL is in [backend/database/varenne.sql](backend/database/varenne.sql). The 
 - [x] **M1:** Project structure, static SPA, draft ERD, README, AI setup
 - [x] **M2:** MySQL database with sample data, DAO layer with a base DAO and CRUD for all 10 entities
 - [x] **M3:** Services, FlightPHP routes, OpenAPI/Swagger, external API (Frankfurter)
-- [ ] **M4:** JWT authentication, roles, middleware, logging, connected frontend
+- [x] **M4:** JWT authentication, roles, middleware, logging, connected frontend
 - [ ] **M5:** Frontend MVC, validations, deployment
 
 ## AI usage

@@ -1,11 +1,11 @@
-<!-- View: Shopping bag + checkout (#cart) -->
+<!-- View: Shopping bag + checkout (#cart). The bag is stored in the database (cart_items) for the signed-in user. -->
 <div class="view-header">
   <p class="eyebrow">Your selection</p>
   <h1>Shopping bag</h1>
 </div>
 
 <div class="container">
-  <div class="row g-5">
+  <div class="row g-4 g-lg-5">
     <div class="col-lg-7">
       <div id="cartItems"></div>
     </div>
@@ -16,16 +16,25 @@
         <div class="d-flex justify-content-between small mb-2"><span>Subtotal</span><span id="cartSubtotal"></span></div>
         <div class="d-flex justify-content-between small mb-3"><span>Shipping</span><span id="cartShipping"></span></div>
         <div class="d-flex justify-content-between border-top pt-3 fs-5"><span>Total</span><span id="cartTotal"></span></div>
+        <p class="small text-muted mt-2 mb-0">The final total is worked out by the server from today's prices.</p>
       </div>
 
-      <form class="card card-body p-4" novalidate data-success="Order placed (demo). Real checkout comes with the backend.">
+      <form class="card card-body p-4" id="checkoutForm" novalidate>
         <h4 class="mb-3">Checkout</h4>
+        <div class="alert alert-danger small d-none" data-form-error role="alert"></div>
         <div class="row g-3">
-          <div class="col-sm-6"><label class="form-label" for="coFirst">First name</label><input id="coFirst" class="form-control" required></div>
-          <div class="col-sm-6"><label class="form-label" for="coLast">Last name</label><input id="coLast" class="form-control" required></div>
-          <div class="col-12"><label class="form-label" for="coAddress">Address</label><input id="coAddress" class="form-control" required></div>
-          <div class="col-sm-6"><label class="form-label" for="coCity">City</label><input id="coCity" class="form-control" required></div>
-          <div class="col-sm-6"><label class="form-label" for="coZip">Postal code</label><input id="coZip" class="form-control" required></div>
+          <div class="col-12">
+            <label class="form-label" for="coAddressSelect">Delivery address</label>
+            <select id="coAddressSelect" class="form-select"></select>
+          </div>
+          <div class="col-12" id="coNewAddress">
+            <div class="row g-3">
+              <div class="col-12"><label class="form-label" for="coStreet">Street and number</label><input id="coStreet" name="street" class="form-control" maxlength="150" required></div>
+              <div class="col-sm-6"><label class="form-label" for="coCity">City</label><input id="coCity" name="city" class="form-control" maxlength="80" required></div>
+              <div class="col-sm-6"><label class="form-label" for="coZip">Postal code</label><input id="coZip" name="postal_code" class="form-control" maxlength="20" required></div>
+              <div class="col-12"><label class="form-label" for="coCountry">Country</label><input id="coCountry" name="country" class="form-control" maxlength="80" required></div>
+            </div>
+          </div>
           <div class="col-12">
             <label class="form-label" for="coPay">Payment method</label>
             <select id="coPay" class="form-select" required>
