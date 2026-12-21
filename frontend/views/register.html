@@ -1,4 +1,4 @@
-<!-- View: Register (#register) -->
+<!-- View: Register (#register). Sends POST /auth/register (js/app.js); new accounts are customers. -->
 <div class="container py-5">
   <div class="auth-wrap py-4">
     <div class="text-center mb-4">
@@ -6,24 +6,29 @@
       <h1>Create an account</h1>
     </div>
 
-    <form class="card card-body p-4" novalidate data-success="Account created (demo). Registration is saved once the backend exists.">
+    <form class="card card-body p-4" id="registerForm" novalidate>
+      <div class="alert alert-danger small d-none" data-form-error role="alert"></div>
       <div class="row g-3">
         <div class="col-sm-6">
           <label class="form-label" for="regFirst">First name</label>
-          <input id="regFirst" class="form-control" required>
+          <input id="regFirst" name="first_name" class="form-control" maxlength="50" autocomplete="given-name" required>
         </div>
         <div class="col-sm-6">
           <label class="form-label" for="regLast">Last name</label>
-          <input id="regLast" class="form-control" required>
+          <input id="regLast" name="last_name" class="form-control" maxlength="50" autocomplete="family-name" required>
         </div>
         <div class="col-12">
           <label class="form-label" for="regEmail">Email</label>
-          <input type="email" id="regEmail" class="form-control" required>
+          <input type="email" id="regEmail" name="email" class="form-control" maxlength="100" autocomplete="email" required>
           <div class="invalid-feedback">Please enter a valid email.</div>
         </div>
         <div class="col-12">
+          <label class="form-label" for="regPhone">Phone <span class="text-muted small">(optional)</span></label>
+          <input id="regPhone" name="phone" class="form-control" maxlength="30" autocomplete="tel">
+        </div>
+        <div class="col-12">
           <label class="form-label" for="regPassword">Password</label>
-          <input type="password" id="regPassword" class="form-control" minlength="8" required>
+          <input type="password" id="regPassword" name="password" class="form-control" minlength="8" autocomplete="new-password" required>
           <div class="form-text">At least 8 characters.</div>
         </div>
         <div class="col-12">

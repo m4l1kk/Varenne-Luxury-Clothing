@@ -14,7 +14,8 @@ You review the current changes (the git diff) and do **not** edit any files.
 2. **Correctness**: broken links between views, JavaScript errors, missing view in the `VIEWS` array,
    SQL outside the DAO layer, missing prepared statements.
 3. **Security**: credentials, tokens or `config.php` in the diff; plain text passwords; unescaped user input
-   inserted into HTML or SQL.
+   inserted into HTML or SQL; a protected route without a `Flight::auth()` check; a `user_id` or `role` taken from
+   the request body without `withUserId()` / `requireAdminFor()`; passwords or tokens written to a log.
 4. **Responsiveness and theme**: hard-coded colours instead of theme variables, layouts that overflow at 375 px.
 5. **Docs**: `docs/ERD.md` updated if the schema changed; `docs/AI_LOG.md` entry added for AI-assisted work.
 

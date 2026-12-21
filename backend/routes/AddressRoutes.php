@@ -5,10 +5,13 @@
  *     path="/users/{id}/addresses", tags={"addresses"}, summary="Addresses of one user (default first)",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=2)),
  *     @OA\Response(response=200, description="Array of addresses"),
- *     @OA\Response(response=400, description="User does not exist")
+ *     @OA\Response(response=400, description="User does not exist"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /users/@id:[0-9]+/addresses', function ($id) {
+    Flight::auth()->requireSelfOrAdmin($id);
     Flight::json(Flight::addressService()->getByUserId((int) $id));
 });
 
@@ -17,11 +20,15 @@ Flight::route('GET /users/@id:[0-9]+/addresses', function ($id) {
  *     path="/addresses/{id}", tags={"addresses"}, summary="Get one address",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=1)),
  *     @OA\Response(response=200, description="The address"),
- *     @OA\Response(response=404, description="Address not found")
+ *     @OA\Response(response=404, description="Address not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /addresses/@id:[0-9]+', function ($id) {
-    Flight::json(Flight::addressService()->getById((int) $id));
+    $row = Flight::addressService()->getById((int) $id);
+    Flight::auth()->requireSelfOrAdmin($row['user_id']);
+    Flight::json($row);
 });
 
 /**
@@ -37,11 +44,14 @@ Flight::route('GET /addresses/@id:[0-9]+', function ($id) {
  *         @OA\Property(property="is_default", type="boolean", example=false)
  *     )),
  *     @OA\Response(response=201, description="The created address"),
- *     @OA\Response(response=400, description="Missing or invalid field")
+ *     @OA\Response(response=400, description="Missing or invalid field"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('POST /addresses', function () {
-    Flight::json(Flight::addressService()->add(Flight::request()->data->getData()), 201);
+    $data = Flight::auth()->withUserId(Flight::request()->data->getData());
+    Flight::json(Flight::addressService()->add($data), 201);
 });
 
 /**
@@ -56,11 +66,16 @@ Flight::route('POST /addresses', function () {
  *         @OA\Property(property="is_default", type="boolean", example=true)
  *     )),
  *     @OA\Response(response=200, description="The updated address"),
- *     @OA\Response(response=404, description="Address not found")
+ *     @OA\Response(response=404, description="Address not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('PUT /addresses/@id:[0-9]+', function ($id) {
-    Flight::json(Flight::addressService()->update((int) $id, Flight::request()->data->getData()));
+    Flight::auth()->requireSelfOrAdmin(Flight::addressService()->getById((int) $id)['user_id']);
+    $data = Flight::request()->data->getData();
+    Flight::auth()->requireAdminFor($data, ['user_id']);
+    Flight::json(Flight::addressService()->update((int) $id, $data));
 });
 
 /**
@@ -68,10 +83,13 @@ Flight::route('PUT /addresses/@id:[0-9]+', function ($id) {
  *     path="/addresses/{id}", tags={"addresses"}, summary="Delete an address (old orders keep their data, the link becomes empty)",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
  *     @OA\Response(response=200, description="Deleted"),
- *     @OA\Response(response=404, description="Address not found")
+ *     @OA\Response(response=404, description="Address not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('DELETE /addresses/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireSelfOrAdmin(Flight::addressService()->getById((int) $id)['user_id']);
     Flight::addressService()->delete((int) $id);
     Flight::json(['message' => "Address $id deleted"]);
 });
@@ -79,9 +97,12 @@ Flight::route('DELETE /addresses/@id:[0-9]+', function ($id) {
 /**
  * @OA\Get(
  *     path="/addresses", tags={"addresses"}, summary="List every address (all users)",
- *     @OA\Response(response=200, description="Array of addresses")
+ *     @OA\Response(response=200, description="Array of addresses"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /addresses', function () {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::addressService()->getAll());
 });

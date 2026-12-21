@@ -6,10 +6,13 @@
  *     path="/users", tags={"users"}, summary="List users (password hashes are never returned)",
  *     @OA\Parameter(name="role", in="query", required=false, @OA\Schema(type="string", enum={"customer", "admin"})),
  *     @OA\Response(response=200, description="Array of users"),
- *     @OA\Response(response=400, description="Unknown role")
+ *     @OA\Response(response=400, description="Unknown role"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /users', function () {
+    Flight::auth()->requireRole(Roles::ADMIN);
     $role = Flight::request()->query['role'];
     Flight::json($role ? Flight::userService()->getByRole($role) : Flight::userService()->getAll());
 });
@@ -19,10 +22,13 @@ Flight::route('GET /users', function () {
  *     path="/users/{id}", tags={"users"}, summary="Get one user",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=2)),
  *     @OA\Response(response=200, description="The user"),
- *     @OA\Response(response=404, description="User not found")
+ *     @OA\Response(response=404, description="User not found"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('GET /users/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireSelfOrAdmin($id);
     Flight::json(Flight::userService()->getById((int) $id));
 });
 
@@ -40,10 +46,13 @@ Flight::route('GET /users/@id:[0-9]+', function ($id) {
  *     )),
  *     @OA\Response(response=201, description="The created user"),
  *     @OA\Response(response=400, description="Missing or invalid field"),
- *     @OA\Response(response=409, description="Email already used")
+ *     @OA\Response(response=409, description="Email already used"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('POST /users', function () {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::userService()->add(Flight::request()->data->getData()), 201);
 });
 
@@ -62,11 +71,16 @@ Flight::route('POST /users', function () {
  *     @OA\Response(response=200, description="The updated user"),
  *     @OA\Response(response=400, description="Invalid field"),
  *     @OA\Response(response=404, description="User not found"),
- *     @OA\Response(response=409, description="Email already used")
+ *     @OA\Response(response=409, description="Email already used"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('PUT /users/@id:[0-9]+', function ($id) {
-    Flight::json(Flight::userService()->update((int) $id, Flight::request()->data->getData()));
+    Flight::auth()->requireSelfOrAdmin($id);
+    $data = Flight::request()->data->getData();
+    Flight::auth()->requireAdminFor($data, ['role']);
+    Flight::json(Flight::userService()->update((int) $id, $data));
 });
 
 /**
@@ -75,10 +89,13 @@ Flight::route('PUT /users/@id:[0-9]+', function ($id) {
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
  *     @OA\Response(response=200, description="Deleted"),
  *     @OA\Response(response=404, description="User not found"),
- *     @OA\Response(response=409, description="The user has orders")
+ *     @OA\Response(response=409, description="The user has orders"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('DELETE /users/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::userService()->delete((int) $id);
     Flight::json(['message' => "User $id deleted"]);
 });

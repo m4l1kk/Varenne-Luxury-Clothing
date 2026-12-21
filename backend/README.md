@@ -1,7 +1,8 @@
 # Backend
 
 PHP backend for Varenne. Milestone 2 added the MySQL database and the DAO layer; Milestone 3 added the
-services, the FlightPHP REST routes, the OpenAPI/Swagger documentation and the Frankfurter currency converter.
+services, the FlightPHP REST routes, the OpenAPI/Swagger documentation and the Frankfurter currency converter;
+Milestone 4 added JWT sign-in, the customer and admin roles, the auth middleware and request logging.
 
 | Folder | Purpose |
 |---|---|
@@ -12,7 +13,7 @@ services, the FlightPHP REST routes, the OpenAPI/Swagger documentation and the F
 | `dao/` | Database access with PDO: `Database.php` (connection), `BaseDao.php` (shared CRUD), one DAO per table |
 | `database/` | `varenne.sql`: schema and sample data |
 | `tests/` | `dao_test.php` (every DAO) and `api_test.php` (every endpoint over HTTP) |
-| `middleware/` | Auth / role checks, request logging |
+| `middleware/` | `AuthMiddleware.php` (JWT, roles, 401/403) and `RequestLogger.php` (one line per request in `logs/info.log`) |
 | `config/` | `config.example.php` is committed; copy it to `config.php` (ignored by Git) |
 | `logs/` | Runtime logs, ignored by Git (only `.gitkeep` is tracked) |
 
@@ -78,6 +79,7 @@ the rules of its table. Problems are reported with `ApiException($message, $stat
 | `OrderItemService` | order and variant must exist; quantity >= 1; unit price defaults to the product price; every change recalculates the order total |
 | `ReviewService` | rating 1 to 5; one review per user and product |
 | `CurrencyService` | external API: Frankfurter rates with a 5 s timeout; failure is logged and gives 503 |
+| `AuthService` | sign up (always a customer) and sign in with `password_verify()`; returns a JWT and the user, never the hash |
 
 ## Endpoints
 
@@ -86,6 +88,7 @@ Base URL: `http://localhost/MalikIslamovic/Foundations-of-Frontend/backend`. Ful
 
 | Entity | Endpoints |
 |---|---|
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
 | Users | `GET /users` (`?role=`), `GET /users/{id}`, `POST /users`, `PUT /users/{id}`, `DELETE /users/{id}` |
 | Addresses | `GET /addresses`, `GET /users/{id}/addresses`, `GET /addresses/{id}`, `POST /addresses`, `PUT /addresses/{id}`, `DELETE /addresses/{id}` |
 | Categories | `GET /categories`, `GET /categories/{id}`, `POST /categories`, `PUT /categories/{id}`, `DELETE /categories/{id}` |
@@ -98,8 +101,31 @@ Base URL: `http://localhost/MalikIslamovic/Foundations-of-Frontend/backend`. Ful
 | Reviews | `GET /products/{id}/reviews`, `GET /reviews`, `GET /reviews/{id}`, `POST /reviews`, `PUT /reviews/{id}`, `DELETE /reviews/{id}` |
 | Currency | `GET /products/{id}/prices` (external API) |
 
-Until JWT login exists (Milestone 4), the customer is sent as `user_id` in the request body or path. The error
-handler already passes any `ApiException` status through, so the auth middleware can return 401 and 403 the same way.
+## Authentication and roles (Milestone 4)
+
+`POST /auth/login` checks the password with `password_verify()` and returns a JWT (HS256, signed with `JWT_SECRET`
+from `config.php`, valid 24 hours) with the user's id, email, first name and role. Protected routes expect the header
+`Authorization: Bearer <token>`.
+
+`index.php` runs two filters around every route:
+
+- `Flight::before('start')`: starts the request timer and `Flight::auth()->readToken()` reads the token if one was sent
+  (a broken, forged or expired token gives **401** right away).
+- `Flight::after('start')`: `RequestLogger` writes one line to `logs/info.log`. Errors are logged from the error handler;
+  401 and 403 (also a failed sign-in) get a second line in `logs/error.log` with the reason.
+
+Each route then calls one check from `AuthMiddleware` as its first line:
+
+| Check | Used for | Fails with |
+|---|---|---|
+| none (`security={}` in Swagger) | catalogue reads, currency, sign in/up | |
+| `requireLogin()` | `GET /auth/me` | 401 |
+| `requireRole(Roles::ADMIN)` | users list/create/delete, catalogue writes, all orders and order items, every "list all" route | 401 / 403 |
+| `requireSelfOrAdmin($id)` | `/users/{id}/...` and rows loaded by id (bag line, address, wishlist item, order, review) | 401 / 403 |
+| `withUserId($data)` | `POST` bag, wishlist, addresses, orders, reviews: a customer always acts as themself | 401 / 403 |
+| `requireAdminFor($data, ['role'])` | a customer cannot change their own role (or move an address to another user) | 403 |
+
+The checks throw `ApiException(…, 401|403)`, so the error handler in `index.php` answers them like any other error.
 
 The external API (Frankfurter) needs no API key; its base URL is `EXCHANGE_API_URL` in `config/config.php`. If a
 provider with a key is used later, the key goes into `config.php` as well, never into the code.
@@ -107,5 +133,10 @@ provider with a key is used later, the key goes into `config.php` as well, never
 Example:
 
 ```bash
-curl -X POST http://localhost/MalikIslamovic/Foundations-of-Frontend/backend/cart-items \n     -H "Content-Type: application/json" -d '{"user_id": 2, "variant_id": 9, "quantity": 1}'
+# 1. Sign in and copy the token from the answer
+curl -X POST http://localhost/MalikIslamovic/Foundations-of-Frontend/backend/auth/login \
+     -H "Content-Type: application/json" -d '{"email": "amina@example.com", "password": "Customer123!"}'
+# 2. Add to the signed-in customer's bag (user_id comes from the token)
+curl -X POST http://localhost/MalikIslamovic/Foundations-of-Frontend/backend/cart-items \
+     -H "Content-Type: application/json" -H "Authorization: Bearer <token>" -d '{"variant_id": 9, "quantity": 1}'
 ```

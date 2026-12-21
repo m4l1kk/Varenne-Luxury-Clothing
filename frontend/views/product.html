@@ -1,4 +1,5 @@
-<!-- View: Product detail (#product/{id}). Filled in by renderProduct() in js/app.js -->
+<!-- View: Product detail (#product/{id}). Filled in by renderProduct() in js/app.js from GET /products/{id},
+     /products/{id}/variants and /products/{id}/reviews. -->
 <div class="container py-5">
   <nav aria-label="breadcrumb" class="mb-4">
     <ol class="breadcrumb small">
@@ -8,7 +9,7 @@
     </ol>
   </nav>
 
-  <div class="row g-5">
+  <div class="row g-4 g-lg-5">
     <div class="col-md-6">
       <div class="product-img" data-p="img"><i data-p="icon"></i></div>
     </div>
@@ -16,6 +17,7 @@
     <div class="col-md-6 col-lg-5 offset-lg-1">
       <h1 class="mb-2" data-p="name"></h1>
       <p class="fs-5 mb-1" data-p="price"></p>
+      <p class="small text-muted mb-0" data-p="rating"></p>
 
       <!-- =====================================================
            EXTERNAL API FEATURE (Milestone 3)
@@ -44,7 +46,7 @@
 
       <div class="mb-4">
         <div class="d-flex justify-content-between">
-          <div class="form-label">Size</div>
+          <div class="form-label">Size and colour</div>
           <button type="button" class="btn btn-link p-0 small" data-bs-toggle="modal" data-bs-target="#sizeGuide">Size guide</button>
         </div>
         <div class="d-flex flex-wrap gap-2" data-p="sizes"></div>
@@ -52,7 +54,7 @@
 
       <div class="d-grid gap-2 mb-4">
         <button class="btn btn-dark" data-p="add">Add to bag</button>
-        <button class="btn btn-outline-dark js-demo-action"><i class="bi bi-heart me-1"></i> Add to wishlist</button>
+        <button class="btn btn-outline-dark" data-p="wish"><i class="bi bi-heart me-1"></i> Add to wishlist</button>
       </div>
 
       <div class="accordion accordion-flush" id="productInfo">
@@ -72,14 +74,16 @@
   <div class="row mt-5 pt-4 border-top">
     <div class="col-lg-8">
       <h3 class="mb-4">Client reviews</h3>
-      <div class="mb-4">
-        <div class="text-gold mb-1"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i></div>
-        <p class="mb-1">Beautiful fabric and the fit is perfect.</p>
-        <p class="small text-muted">Lejla M., verified purchase</p>
-      </div>
-      <form class="card card-body" data-success="Thank you, your review will be published once the backend is connected.">
+      <div data-p="reviews"></div>
+      <form class="card card-body" id="reviewForm" novalidate>
+        <div class="alert alert-danger small d-none" data-form-error role="alert"></div>
+        <label class="form-label" for="reviewRating">Your rating</label>
+        <select id="reviewRating" name="rating" class="form-select w-auto mb-3" required>
+          <option value="5">5 · Exceptional</option><option value="4">4 · Very good</option><option value="3">3 · Good</option>
+          <option value="2">2 · Disappointing</option><option value="1">1 · Poor</option>
+        </select>
         <label class="form-label" for="reviewText">Write a review</label>
-        <textarea id="reviewText" class="form-control mb-3" rows="3" required></textarea>
+        <textarea id="reviewText" name="comment" class="form-control mb-3" rows="3" maxlength="2000" required></textarea>
         <button class="btn btn-dark align-self-start">Submit review</button>
       </form>
     </div>

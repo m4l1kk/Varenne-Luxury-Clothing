@@ -38,6 +38,8 @@ h1, h2, h3, h4, .display-serif { font-family: var(--mn-serif); font-weight: 500;
 .mn-navbar .nav-link { text-transform: uppercase; letter-spacing: .15em; font-size: .78rem; color: var(--mn-black); padding: .9rem 1rem !important; }
 .mn-navbar .nav-link:hover, .mn-navbar .nav-link.active { color: var(--mn-gold-dark); }
 .mn-navbar .nav-icons .nav-link { font-size: 1.15rem; letter-spacing: 0; }
+/* Between 992 and 1199 px the full menu (with Dashboard and Sign out for an admin) is a little wider than the container */
+@media (min-width: 992px) and (max-width: 1199.98px) { .mn-navbar .nav-link { padding: .9rem .6rem !important; } }
 .navbar-toggler { border: 0; box-shadow: none !important; }
 .cart-badge { position: absolute; top: .45rem; right: .25rem; min-width: 1.1rem; height: 1.1rem; border-radius: 1rem; background: var(--mn-gold); color: #fff; font-size: .65rem; display: grid; place-items: center; }
 @media (max-width: 991.98px) { .cart-badge { position: static; display: inline-grid; margin-left: .5rem; } }

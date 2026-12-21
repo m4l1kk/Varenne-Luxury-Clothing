@@ -2,7 +2,7 @@
 
 /**
  * @OA\Get(
- *     path="/categories", tags={"categories"}, summary="List categories with their product count",
+ *     path="/categories", tags={"categories"}, security={}, summary="List categories with their product count",
  *     @OA\Response(response=200, description="Array of categories")
  * )
  */
@@ -12,7 +12,7 @@ Flight::route('GET /categories', function () {
 
 /**
  * @OA\Get(
- *     path="/categories/{id}", tags={"categories"}, summary="Get one category",
+ *     path="/categories/{id}", tags={"categories"}, security={}, summary="Get one category",
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer", example=1)),
  *     @OA\Response(response=200, description="The category"),
  *     @OA\Response(response=404, description="Category not found")
@@ -33,10 +33,13 @@ Flight::route('GET /categories/@id:[0-9]+', function ($id) {
  *     )),
  *     @OA\Response(response=201, description="The created category"),
  *     @OA\Response(response=400, description="Missing name"),
- *     @OA\Response(response=409, description="Name or slug already used")
+ *     @OA\Response(response=409, description="Name or slug already used"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('POST /categories', function () {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::categoryService()->add(Flight::request()->data->getData()), 201);
 });
 
@@ -51,10 +54,13 @@ Flight::route('POST /categories', function () {
  *     )),
  *     @OA\Response(response=200, description="The updated category"),
  *     @OA\Response(response=404, description="Category not found"),
- *     @OA\Response(response=409, description="Name or slug already used")
+ *     @OA\Response(response=409, description="Name or slug already used"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('PUT /categories/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::json(Flight::categoryService()->update((int) $id, Flight::request()->data->getData()));
 });
 
@@ -64,10 +70,13 @@ Flight::route('PUT /categories/@id:[0-9]+', function ($id) {
  *     @OA\Parameter(name="id", in="path", required=true, @OA\Schema(type="integer")),
  *     @OA\Response(response=200, description="Deleted"),
  *     @OA\Response(response=404, description="Category not found"),
- *     @OA\Response(response=409, description="The category still has products")
+ *     @OA\Response(response=409, description="The category still has products"),
+ *     @OA\Response(response=401, description="Not signed in (missing or invalid token)"),
+ *     @OA\Response(response=403, description="Signed in, but not allowed (wrong role or someone else's data)")
  * )
  */
 Flight::route('DELETE /categories/@id:[0-9]+', function ($id) {
+    Flight::auth()->requireRole(Roles::ADMIN);
     Flight::categoryService()->delete((int) $id);
     Flight::json(['message' => "Category $id deleted"]);
 });

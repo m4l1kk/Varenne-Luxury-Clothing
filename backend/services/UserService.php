@@ -24,6 +24,7 @@ class UserService extends BaseService
     {
         $this->requireText($data, ['first_name', 'last_name'], $current, 50);
         $this->requireText($data, ['email'], $current, 100);
+        $this->limitText($data, 'phone', 30);
 
         $clean = array_intersect_key($data, array_flip(['first_name', 'last_name', 'email', 'phone', 'role']));
         $clean = array_map(fn($v) => is_string($v) ? trim($v) : $v, $clean);

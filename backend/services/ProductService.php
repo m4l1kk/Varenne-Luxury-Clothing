@@ -40,6 +40,7 @@ class ProductService extends BaseService
     protected function validate(array $data, ?array $current): array
     {
         $this->requireText($data, ['name'], $current, 120);
+        $this->limitText($data, 'image_url', 255);
 
         $clean = array_intersect_key($data, array_flip(['category_id', 'name', 'description', 'price', 'image_url', 'is_active']));
 

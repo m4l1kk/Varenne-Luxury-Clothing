@@ -94,11 +94,22 @@ class BaseService
         }
     }
 
+    // For optional columns: may be missing, null or empty, but not longer than the column.
+    protected function limitText(array $data, string $field, int $maxLength): void
+    {
+        if (isset($data[$field]) && (!is_scalar($data[$field]) || mb_strlen((string) $data[$field]) > $maxLength)) {
+            throw new ApiException("Field '$field' can have at most $maxLength characters");
+        }
+    }
+
     // Accepts 5 or "5", rejects 5.5, "abc" and numbers below $min.
     protected function toInt($value, string $field, int $min = 1): int
     {
         if (filter_var($value, FILTER_VALIDATE_INT) === false || (int) $value < $min) {
             throw new ApiException("Field '$field' must be a whole number of at least $min");
+        }
+        if ((int) $value > 2147483647) { // MySQL would silently cut a bigger number to the column's maximum
+            throw new ApiException("Field '$field' is too large");
         }
         return (int) $value;
     }

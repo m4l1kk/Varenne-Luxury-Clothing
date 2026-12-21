@@ -3,6 +3,8 @@
 // Apache and MySQL must be running. Run from the project root:
 //   php backend/tests/api_test.php
 // It creates its own test rows and deletes them again at the end; the sample data is only read.
+// Milestone 4: it signs in as the sample admin and customer first; requests are sent with the admin token
+// unless another token (or none, for a guest) is passed to api().
 // Another base URL can be passed as the first argument.
 
 $base = $argv[1] ?? 'http://localhost/MalikIslamovic/Foundations-of-Frontend/backend';
@@ -18,15 +20,21 @@ function check(string $label, bool $ok): void
 }
 
 // Sends a request and returns [status code, decoded JSON body].
-function api(string $method, string $path, ?array $body = null): array
+// $token: null = the admin token, '' = no token (guest), anything else is sent as it is.
+function api(string $method, string $path, ?array $body = null, ?string $token = null): array
 {
-    global $base;
+    global $base, $adminToken;
+    $token = $token ?? $adminToken;
+    $headers = ['Content-Type: application/json'];
+    if ($token !== '' && $token !== null) {
+        $headers[] = "Authorization: Bearer $token";
+    }
     $curl = curl_init($base . $path);
     curl_setopt_array($curl, [
         CURLOPT_CUSTOMREQUEST  => $method,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 10,
-        CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+        CURLOPT_HTTPHEADER     => $headers,
     ]);
     if ($body !== null) {
         curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($body));
@@ -42,6 +50,83 @@ function api(string $method, string $path, ?array $body = null): array
 if ($status !== 200) {
     exit("The API is not reachable at $base (status $status). Start Apache and MySQL first." . PHP_EOL);
 }
+
+// ---------- Authentication and roles (Milestone 4) ----------
+[$s, $login] = api('POST', '/auth/login', ['email' => 'admin@varenne.com', 'password' => 'Admin123!'], '');
+check('POST /auth/login as admin returns a token (200)', $s === 200 && !empty($login['token']) && $login['user']['role'] === 'admin');
+check('Login never returns the password hash', !isset($login['user']['password_hash']));
+$adminToken = $login['token'] ?? '';
+[$s, $login] = api('POST', '/auth/login', ['email' => 'amina@example.com', 'password' => 'Customer123!'], '');
+check('POST /auth/login as customer returns a token (200)', $s === 200 && $login['user']['role'] === 'customer');
+$customerToken = $login['token'] ?? '';
+$customerId = (int) ($login['user']['id'] ?? 0);
+if ($adminToken === '' || $customerToken === '') {
+    exit('Sign-in failed; re-import backend/database/varenne.sql and check JWT_SECRET in config.php (32+ characters).' . PHP_EOL);
+}
+[$s] = api('POST', '/auth/login', ['email' => 'amina@example.com', 'password' => 'WrongPass1'], '');
+check('Login with a wrong password is refused (401)', $s === 401);
+[$s] = api('POST', '/auth/login', ['email' => 'amina@example.com'], '');
+check('Login without a password is refused (400)', $s === 400);
+[$s, $body] = api('GET', '/auth/me', null, $customerToken);
+check('GET /auth/me returns the signed-in user', $s === 200 && (int) $body['id'] === $customerId);
+[$s] = api('GET', '/auth/me', null, '');
+check('GET /auth/me without a token is refused (401)', $s === 401);
+[$s] = api('GET', '/orders', null, 'not.a.token');
+check('A forged or broken token is refused (401)', $s === 401);
+[$s] = api('GET', '/orders', null, substr($customerToken, 0, -3) . 'abc');
+check('A token with a changed signature is refused (401)', $s === 401);
+[$s] = api('GET', '/products', null, '');
+check('Guests can browse products without a token (200)', $s === 200);
+[$s] = api('GET', '/users', null, '');
+check('GET /users without a token is refused (401)', $s === 401);
+[$s] = api('GET', '/users', null, $customerToken);
+check('GET /users as a customer is refused (403)', $s === 403);
+[$s] = api('POST', '/categories', ['name' => 'Customer Category'], $customerToken);
+check('POST /categories as a customer is refused (403)', $s === 403);
+[$s] = api('GET', "/users/$customerId/cart", null, $customerToken);
+check('A customer can read their own bag (200)', $s === 200);
+[$s] = api('GET', '/users/3/cart', null, $customerToken);
+check("A customer cannot read another customer's bag (403)", $s === 403);
+[$s] = api('GET', '/orders/4', null, $customerToken);
+check("A customer cannot open another customer's order (403)", $s === 403);
+[$s] = api('POST', '/cart-items', ['user_id' => 3, 'variant_id' => 9], $customerToken);
+check("A customer cannot add to someone else's bag (403)", $s === 403);
+[$s] = api('PUT', "/users/$customerId", ['role' => 'admin'], $customerToken);
+check('A customer cannot make themself an admin (403)', $s === 403);
+[$s, $body] = api('GET', "/users/$customerId", null);
+check('An admin can read any user (200)', $s === 200 && (int) $body['id'] === $customerId);
+
+$regEmail = 'api-register-' . time() . '@example.com';
+[$s, $reg] = api('POST', '/auth/register', ['first_name' => 'Reg', 'last_name' => 'Tester', 'email' => $regEmail, 'password' => 'Secret123!', 'role' => 'admin'], '');
+check('POST /auth/register creates a customer and signs in (201)', $s === 201 && !empty($reg['token']) && $reg['user']['role'] === 'customer');
+[$s] = api('POST', '/auth/register', ['first_name' => 'Reg', 'last_name' => 'Tester', 'email' => $regEmail, 'password' => 'Secret123!'], '');
+check('Registering the same email twice is refused (409)', $s === 409);
+[$s, $line] = api('POST', '/cart-items', ['variant_id' => 9], $reg['token']);
+check('Without user_id the bag line goes to the signed-in customer (201)', $s === 201 && (int) $line['user_id'] === (int) $reg['user']['id']);
+[$s] = api('DELETE', "/cart-items/{$line['id']}", null, $customerToken);
+check("A customer cannot delete another customer's bag line (403)", $s === 403);
+[$s] = api('DELETE', "/cart-items/{$line['id']}", null, $reg['token']);
+check('A customer can delete their own bag line (200)', $s === 200);
+api('DELETE', "/users/{$reg['user']['id']}");
+
+// ---------- Logging (Milestone 4) ----------
+// Reads the local log files, so it only makes sense when the API runs on this computer.
+function lastLines(string $file): string
+{
+    return implode('', array_slice(file(__DIR__ . "/../logs/$file"), -5));
+}
+api('GET', '/users', null, $customerToken);
+check('info.log has the request with user and role', str_contains(lastLines('info.log'), "INFO GET /users 403 user=$customerId role=customer"));
+check('error.log has the rejected request (403)', str_contains(lastLines('error.log'), "ERROR GET /users 403 user=$customerId role=customer"));
+api('POST', '/auth/login', ['email' => 'amina@example.com', 'password' => 'WrongPass1'], '');
+check('error.log has the failed login', str_contains(lastLines('error.log'), 'ERROR POST /auth/login 401') && !str_contains(lastLines('error.log'), 'WrongPass1'));
+api('POST', '/auth/login', ['email' => 'amina@example.com', 'password' => 'Customer123!'], '');
+check('info.log has the successful login', str_contains(lastLines('info.log'), "Login successful: user=$customerId role=customer"));
+[$s] = api('PUT', "/users/$customerId", ['phone' => str_repeat('1', 31)], $customerToken);
+check('A phone number longer than the column is refused (400, not 500)', $s === 400);
+
+[$s] = api('POST', '/variants', ['product_id' => 1, 'size' => 'X', 'color' => 'X', 'sku' => 'TEST-TOO-BIG', 'stock' => 99999999999], $adminToken);
+check('A stock number too big for the column is refused (400)', $s === 400);
 
 // ---------- Categories ----------
 [$s, $category] = api('POST', '/categories', ['name' => 'API Test Category']);
